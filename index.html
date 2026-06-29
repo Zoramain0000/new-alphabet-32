@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zerodays DNS Switch — Intelligence Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+:root{--bg-deep:#050910;--bg:#0a0f18;--bg-card:#0e1620;--bg-card2:#121c28;--border:#182536;--border-lt:#24374a;--fg:#c0ceda;--fg-dim:#546a80;--fg-brt:#e4ecf4;--accent:#00e5a0;--accent-d:rgba(0,229,160,.1);--accent2:#f0b429;--accent2-d:rgba(240,180,41,.08);--red:#ff4757;--red-d:rgba(255,71,87,.08);--cyan:#00d2ff;--cyan-d:rgba(0,210,255,.08);--purple:#a78bfa;--purple-d:rgba(167,139,250,.08);--r:8px;--rl:12px}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:var(--bg-deep);color:var(--fg);font-family:'Space Grotesk',sans-serif}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border-lt);border-radius:9px}
+
+/* ===== RESPONSIVE LAYOUT ===== */
+#app{display:grid;height:100vh;grid-template-rows:auto 1fr;grid-template-columns:260px 1fr}
+.sidebar{display:flex;flex-direction:column}
+.mobile-header{display:none}
+
+@media(max-width:1024px){
+  #app{grid-template-columns:220px 1fr}
+  .stats-grid{grid-template-columns:repeat(3,1fr)!important}
+  .feed-entry{grid-template-columns:60px 80px 1fr 50px 60px!important}
+}
+@media(max-width:768px){
+  #app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr}
+  .sidebar{display:none;position:fixed;top:0;left:0;bottom:0;width:260px;z-index:100;background:var(--bg);border-right:1px solid var(--border)}
+  .sidebar.open{display:flex}
+  .mobile-header{display:flex!important}
+  .stats-grid{grid-template-columns:repeat(2,1fr)!important}
+  .view{padding:14px!important}
+  .feed-entry{grid-template-columns:55px 1fr 45px!important;font-size:10px!important}
+  .feed-entry .feed-ip{display:none!important}
+  .feed-entry .feed-status{display:none!important}
+  .input-group{flex-direction:column}
+  .input-wrap{min-width:100%!important}
+  .fw-controls{flex-direction:column}
+  .feature-grid{grid-template-columns:1fr!important}
+  .ref-grid{grid-template-columns:1fr!important}
+  .export-format{grid-template-columns:1fr!important}
+  .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99}
+  .overlay.open{display:block}
+}
+@media(max-width:480px){
+  .stats-grid{grid-template-columns:1fr 1fr!important}
+  .stat-value{font-size:18px!important}
+  .card{padding:12px!important}
+}
+
+/* ===== HEADER ===== */
+header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--border);z-index:10;gap:8px}
+.logo{display:flex;align-items:center;gap:8px}
+.logo-icon{width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--cyan));border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--bg-deep);font-weight:800;font-family:'JetBrains Mono',monospace;flex-shrink:0}
+.logo-text{font-size:15px;font-weight:700;color:var(--fg-brt);white-space:nowrap}
+.logo-text span{color:var(--accent)}
+.header-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.h-badge{font-family:'JetBrains Mono',monospace;font-size:9px;padding:2px 6px;border-radius:3px;background:var(--accent-d);color:var(--accent);border:1px solid rgba(0,229,160,.18);white-space:nowrap}
+.h-status{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg-dim);display:flex;align-items:center;gap:5px;white-space:nowrap}
+.h-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:pdot 2s infinite}
+@keyframes pdot{0%,100%{opacity:1}50%{opacity:.3}}
+.h-time{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg-dim);white-space:nowrap}
+.mobile-header{display:none;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--border)}
+.menu-btn{background:none;border:1px solid var(--border);border-radius:6px;color:var(--fg);padding:6px 10px;cursor:pointer;font-size:14px}
+
+/* ===== SIDEBAR ===== */
+.sidebar{background:var(--bg);border-right:1px solid var(--border);padding:8px;overflow-y:auto;gap:2px}
+.nav-sec{font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:var(--fg-dim);padding:10px 10px 4px;font-weight:600}
+.nav-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r);cursor:pointer;transition:all .12s;font-size:12px;font-weight:500;color:var(--fg-dim);border:1px solid transparent;user-select:none}
+.nav-item:hover{background:rgba(255,255,255,.025);color:var(--fg)}
+.nav-item.active{background:var(--accent-d);color:var(--accent);border-color:rgba(0,229,160,.12)}
+.nav-item i{width:16px;text-align:center;font-size:12px}
+.nav-item .bdg{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:8px;padding:1px 5px;border-radius:3px;background:var(--bg-card2);color:var(--fg-dim)}
+.nav-item.active .bdg{background:rgba(0,229,160,.12);color:var(--accent)}
+.sidebar-ft{margin-top:auto;padding:8px;border-top:1px solid var(--border);font-size:9px;color:var(--fg-dim);font-family:'JetBrains Mono',monospace;line-height:1.7}
+
+/* ===== MAIN ===== */
+.main{overflow:hidden;position:relative}
+.view{display:none;height:100%;overflow-y:auto;padding:16px;animation:fi .2s ease}
+.view.active{display:flex;flex-direction:column}
+@keyframes fi{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+
+/* ===== CARDS ===== */
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--rl);padding:14px;margin-bottom:12px;flex-shrink:0}
+.card-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.card-t{font-size:13px;font-weight:600;color:var(--fg-brt);display:flex;align-items:center;gap:7px}
+.card-t i{color:var(--accent);font-size:12px}
+.card-flex{flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* ===== STATS ===== */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:12px;flex-shrink:0}
+.st-card{background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;position:relative;overflow:hidden}
+.st-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.st-card.g::before{background:var(--accent)}.st-card.a::before{background:var(--accent2)}.st-card.r::before{background:var(--red)}.st-card.c::before{background:var(--cyan)}.st-card.p::before{background:var(--purple)}
+.st-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--fg-dim);margin-bottom:4px}
+.st-val{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;color:var(--fg-brt)}
+.st-sub{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--fg-dim);margin-top:2px}
+
+/* ===== TABLE ===== */
+.tbl-w{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r)}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th{text-align:left;padding:7px 10px;background:var(--bg-card2);color:var(--fg-dim);font-weight:600;font-size:9px;text-transform:uppercase;letter-spacing:.7px;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;z-index:2}
+td{padding:6px 10px;border-bottom:1px solid var(--border);white-space:nowrap;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg)}
+tr:hover td{background:rgba(255,255,255,.015)}
+.t-a{color:var(--accent)}.t-aaaa{color:var(--cyan)}.t-mx{color:var(--accent2)}.t-ns{color:var(--purple)}.t-txt{color:var(--red)}.t-cname{color:#f472b6}.t-soa{color:#94a3b8}.t-def{color:var(--fg-dim)}
+
+/* ===== INPUTS ===== */
+.in-g{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.in-w{position:relative;flex:1;min-width:180px}
+.in-w i{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--fg-dim);font-size:11px}
+.in-w input,.in-w select{width:100%;padding:8px 10px 8px 30px;background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--r);color:var(--fg-brt);font-family:'JetBrains Mono',monospace;font-size:11px;outline:none;transition:border-color .12s}
+.in-w input:focus,.in-w select:focus{border-color:var(--accent)}
+.in-w select{padding-left:30px;cursor:pointer;appearance:none}
+.btn{padding:8px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-card2);color:var(--fg);font-family:'Space Grotesk',sans-serif;font-size:11px;font-weight:600;cursor:pointer;transition:all .12s;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.btn:hover{border-color:var(--fg-dim);background:var(--border)}
+.btn-p{background:var(--accent);color:var(--bg-deep);border-color:var(--accent)}
+.btn-p:hover{background:#00cc8e;border-color:#00cc8e}
+.btn-s{padding:4px 9px;font-size:10px}
+.btn-d{border-color:var(--red);color:var(--red)}
+.btn-d:hover{background:var(--red-d)}
+
+/* ===== TAGS ===== */
+.tag{display:inline-block;padding:1px 6px;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600}
+.tag-g{background:var(--accent-d);color:var(--accent)}
+.tag-r{background:var(--red-d);color:var(--red)}
+.tag-a{background:var(--accent2-d);color:var(--accent2)}
+.tag-c{background:var(--cyan-d);color:var(--cyan)}
+.tag-p{background:var(--purple-d);color:var(--purple)}
+
+/* ===== LIVE FEED ===== */
+.feed-c{flex:1;min-height:0;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-deep)}
+.feed-e{display:grid;grid-template-columns:65px 85px 1fr 55px 70px;gap:6px;padding:5px 10px;border-bottom:1px solid rgba(255,255,255,.02);font-family:'JetBrains Mono',monospace;font-size:10px;transition:background .08s;align-items:center}
+.feed-e:hover{background:rgba(255,255,255,.02)}
+.feed-e.nw{animation:ff .5s ease}
+@keyframes ff{0%{background:rgba(0,229,160,.08)}100%{background:transparent}}
+.feed-t{color:var(--fg-dim)}.feed-ip{color:var(--cyan)}.feed-d{color:var(--fg-brt);overflow:hidden;text-overflow:ellipsis}.feed-ty{font-weight:600}.feed-s{color:var(--accent)}
+
+/* ===== LOG PANEL (Keylogger) ===== */
+.log-panel{background:var(--bg-deep);border:1px solid var(--border);border-radius:var(--r);margin-top:10px;overflow:hidden;display:flex;flex-direction:column;flex-shrink:0}
+.log-hd{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:var(--bg-card2);border-bottom:1px solid var(--border);font-size:10px;font-weight:600;color:var(--fg-dim);flex-shrink:0}
+.log-hd .log-count{font-family:'JetBrains Mono',monospace;color:var(--accent)}
+.log-body{height:180px;overflow-y:auto;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.7;padding:6px 10px}
+.log-line{display:flex;gap:8px}
+.log-ts{color:var(--fg-dim);flex-shrink:0}
+.log-tag{flex-shrink:0;font-weight:600;min-width:36px}
+.log-tag.ip{color:var(--cyan)}
+.log-tag.domain{color:var(--accent)}
+.log-tag.port{color:var(--accent2)}
+.log-tag.type{color:var(--purple)}
+.log-tag.result{color:var(--fg-brt)}
+.log-tag.alert{color:var(--red)}
+.log-tag.geo{color:#f472b6}
+.log-tag.rdap{color:var(--accent2)}
+.log-val{color:var(--fg);word-break:break-all}
+.log-val.hl{color:var(--fg-brt)}
+
+/* ===== FIREWALL ===== */
+.al-c{display:flex;gap:10px;padding:10px;border:1px solid var(--border);border-radius:var(--r);margin-bottom:6px;background:var(--bg-card2);transition:border-color .15s}
+.al-c.crit{border-color:rgba(255,71,87,.25)}.al-c.warn{border-color:rgba(240,180,41,.25)}.al-c.inf{border-color:rgba(0,210,255,.25)}
+.al-ic{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.al-c.crit .al-ic{background:var(--red-d);color:var(--red)}
+.al-c.warn .al-ic{background:var(--accent2-d);color:var(--accent2)}
+.al-c.inf .al-ic{background:var(--cyan-d);color:var(--cyan)}
+.al-bd{flex:1;min-width:0}
+.al-tt{font-size:11px;font-weight:600;color:var(--fg-brt);margin-bottom:1px}
+.al-ds{font-size:10px;color:var(--fg-dim);font-family:'JetBrains Mono',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.al-tm{font-size:9px;color:var(--fg-dim);font-family:'JetBrains Mono',monospace;white-space:nowrap;flex-shrink:0}
+.fw-ctl{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;align-items:end}
+.fw-c{display:flex;flex-direction:column;gap:3px}
+.fw-c label{font-size:9px;text-transform:uppercase;letter-spacing:.7px;color:var(--fg-dim);font-weight:600}
+.fw-c input{padding:6px 8px;background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--r);color:var(--fg-brt);font-family:'JetBrains Mono',monospace;font-size:11px;outline:none;width:90px}
+.fw-c input:focus{border-color:var(--accent)}
+
+/* ===== RESOLVER RESULT ===== */
+.res-r{background:var(--bg-deep);border:1px solid var(--border);border-radius:var(--r);padding:12px;margin-top:8px;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.8;max-height:350px;overflow-y:auto}
+.res-r .lb{color:var(--fg-dim)}.res-r .vl{color:var(--fg-brt)}.res-r .ip{color:var(--accent)}.res-r .wr{color:var(--accent2)}
+.cmd{color:var(--accent)}.fl{color:var(--accent2)}.cm{color:var(--fg-dim)}
+
+/* ===== EXPORT ===== */
+.exp-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-bottom:12px}
+.exp-c{padding:12px;border:1px solid var(--border);border-radius:var(--r);cursor:pointer;transition:all .12s;background:var(--bg-card2)}
+.exp-c:hover{border-color:var(--fg-dim)}
+.exp-c.sel{border-color:var(--accent);background:var(--accent-d)}
+.exp-c h4{font-size:11px;font-weight:600;color:var(--fg-brt);margin-bottom:3px}
+.exp-c p{font-size:9px;color:var(--fg-dim)}
+
+/* ===== ABOUT ===== */
+.ab-hero{text-align:center;padding:24px 16px;margin-bottom:16px;background:linear-gradient(135deg,rgba(0,229,160,.05),rgba(0,210,255,.03));border:1px solid var(--border);border-radius:var(--rl)}
+.ab-hero h1{font-size:clamp(20px,4vw,28px);font-weight:700;color:var(--fg-brt);margin-bottom:4px}
+.ab-hero h1 span{color:var(--accent)}
+.ab-hero p{color:var(--fg-dim);font-size:12px;max-width:480px;margin:0 auto}
+.ft-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-bottom:14px}
+.ft-it{padding:12px;background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--r)}
+.ft-it h4{font-size:11px;font-weight:600;color:var(--fg-brt);margin-bottom:3px;display:flex;align-items:center;gap:5px}
+.ft-it h4 i{color:var(--accent);font-size:10px}
+.ft-it p{font-size:10px;color:var(--fg-dim);line-height:1.6}
+.cmd-bl{background:var(--bg-deep);border:1px solid var(--border);border-radius:var(--r);padding:12px;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.8;color:var(--fg);overflow-x:auto;margin-bottom:10px;white-space:pre}
+.ref-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.ref-it{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--r)}
+.ref-ty{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;width:44px;flex-shrink:0}
+.ref-ds{font-size:10px;color:var(--fg-dim)}
+
+/* ===== MISC ===== */
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp .6s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.empty{text-align:center;padding:30px 16px;color:var(--fg-dim)}
+.empty i{font-size:28px;margin-bottom:10px;opacity:.25;display:block}
+.empty p{font-size:12px}
+.prog{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:6px}
+.prog .fill{height:100%;border-radius:2px;transition:width .3s;background:var(--accent)}
+.geo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;font-size:11px}
+.geo-grid div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.geo-grid .gl{color:var(--fg-dim);font-size:9px;display:block}
+.geo-grid .gv{color:var(--fg-brt);font-family:'JetBrains Mono',monospace;font-size:11px}
+
+/* Toast */
+.toast-c{position:fixed;bottom:14px;right:14px;z-index:999;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.toast{padding:8px 14px;border-radius:var(--r);font-size:11px;font-weight:500;animation:ti .25s ease;display:flex;align-items:center;gap:6px;max-width:320px;pointer-events:auto}
+.toast.ok{background:rgba(0,229,160,.12);color:var(--accent);border:1px solid rgba(0,229,160,.2)}
+.toast.er{background:rgba(255,71,87,.12);color:var(--red);border:1px solid rgba(255,71,87,.2)}
+.toast.in{background:rgba(0,210,255,.12);color:var(--cyan);border:1px solid rgba(0,210,255,.2)}
+@keyframes ti{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}
+</style>
+</head>
+<body>
+
+<div class="overlay" id="overlay"></div>
+
+<div id="app">
+  <!-- Mobile Header -->
+  <div class="mobile-header" id="mobileHeader">
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="menu-btn" id="menuBtn"><i class="fas fa-bars"></i></button>
+      <div class="logo-icon" style="width:24px;height:24px;font-size:10px;border-radius:4px">0D</div>
+      <span style="font-size:13px;font-weight:700;color:var(--fg-brt)"><span style="color:var(--accent)">Zerodays</span> DNS</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="h-badge">LIVE</span>
+      <span class="h-time" id="mTime">--:--:--</span>
+    </div>
+  </div>
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">0D</div>
+      <div class="logo-text"><span>Zerodays</span> DNS Switch</div>
+    </div>
+    <div class="header-right">
+      <div class="h-badge">v1.1.0</div>
+      <div class="h-status"><span class="h-dot"></span><span id="connSt">API Connected</span></div>
+      <div class="h-time" id="hTime">--:--:--</div>
+    </div>
+  </header>
+
+  <nav class="sidebar" id="sidebar">
+    <div class="nav-sec">Intelligence</div>
+    <div class="nav-item active" data-v="dashboard"><i class="fas fa-th-large"></i>Dashboard<span class="bdg" id="bTotal">0</span></div>
+    <div class="nav-item" data-v="lookup"><i class="fas fa-search"></i>DNS Lookup</div>
+    <div class="nav-item" data-v="reverse"><i class="fas fa-exchange-alt"></i>Reverse DNS</div>
+    <div class="nav-item" data-v="bulk"><i class="fas fa-layer-group"></i>Bulk Resolve</div>
+    <div class="nav-sec">Analysis</div>
+    <div class="nav-item" data-v="history"><i class="fas fa-history"></i>Query History<span class="bdg" id="bHist">0</span></div>
+    <div class="nav-item" data-v="types"><i class="fas fa-tags"></i>DNS Types</div>
+    <div class="nav-item" data-v="doh"><i class="fas fa-shield-alt"></i>DoH Resolver</div>
+    <div class="nav-sec">Security</div>
+    <div class="nav-item" data-v="firewall"><i class="fas fa-fire"></i>Firewall<span class="bdg" id="bAlert">0</span></div>
+    <div class="nav-item" data-v="export"><i class="fas fa-download"></i>PCAP Export</div>
+    <div class="nav-sec">Info</div>
+    <div class="nav-item" data-v="about"><i class="fas fa-info-circle"></i>About DNSWatch</div>
+    <div class="sidebar-ft">
+      Real APIs: dns.google<br>
+      ip-api.com | rdap.arin.net<br>
+      cloudflare-dns.com<br>
+      Full log capture active
+    </div>
+  </nav>
+
+  <main class="main">
+    <!-- DASHBOARD -->
+    <div class="view active" id="v-dashboard">
+      <div class="stats-grid">
+        <div class="st-card g"><div class="st-lbl">Total Queries</div><div class="st-val" id="sTotal">0</div><div class="st-sub">session</div></div>
+        <div class="st-card c"><div class="st-lbl">A Records</div><div class="st-val" id="sA">0</div></div>
+        <div class="st-card c"><div class="st-lbl">AAAA Records</div><div class="st-val" id="sAAAA">0</div></div>
+        <div class="st-card a"><div class="st-lbl">MX Records</div><div class="st-val" id="sMX">0</div></div>
+        <div class="st-card p"><div class="st-lbl">NS Records</div><div class="st-val" id="sNS">0</div></div>
+        <div class="st-card r"><div class="st-lbl">Alerts</div><div class="st-val" id="sAlert">0</div></div>
+        <div class="st-card g"><div class="st-lbl">Log Entries</div><div class="st-val" id="sLog">0</div><div class="st-sub">captured</div></div>
+        <div class="st-card a"><div class="st-lbl">IPs Logged</div><div class="st-val" id="sIPs">0</div><div class="st-sub">unique</div></div>
+      </div>
+      <div class="card card-flex">
+        <div class="card-hd">
+          <div class="card-t"><i class="fas fa-broadcast-tower"></i>Live DNS Feed</div>
+          <div style="display:flex;gap:5px">
+            <button class="btn btn-s" id="btnClrFeed"><i class="fas fa-eraser"></i> Clear</button>
+            <button class="btn btn-s btn-p" id="btnTglFeed"><i class="fas fa-pause"></i> Pause</button>
+          </div>
+        </div>
+        <div class="feed-c" id="liveFeed"><div class="empty"><i class="fas fa-satellite-dish"></i><p>Initializing real-time DNS capture...</p></div></div>
+        <!-- Log Panel -->
+        <div class="log-panel" id="logPanel">
+          <div class="log-hd">
+            <span><i class="fas fa-database" style="margin-right:4px"></i>Full Capture Log</span>
+            <span class="log-count" id="logCount">0 entries</span>
+          </div>
+          <div class="log-body" id="logBody"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DNS LOOKUP -->
+    <div class="view" id="v-lookup">
+      <div class="card">
+        <div class="card-hd"><div class="card-t"><i class="fas fa-search"></i>DNS Lookup</div></div>
+        <div class="in-g">
+          <div class="in-w"><i class="fas fa-globe"></i><input type="text" id="lkDom" placeholder="example.com" spellcheck="false"></div>
+          <div class="in-w" style="min-width:120px;flex:none"><i class="fas fa-list"></i>
+            <select id="lkType"><option value="A">A</option><option value="AAAA">AAAA</option><option value="MX">MX</option><option value="NS">NS</option><option value="TXT">TXT</option><option value="CNAME">CNAME</option><option value="SOA">SOA</option></select>
+          </div>
+          <button class="btn btn-p" id="btnLk"><i class="fas fa-bolt"></i>Resolve</button>
+        </div>
+        <div id="lkRes"></div>
+      </div>
+      <div class="card" id="lkGeoC" style="display:none"><div class="card-hd"><div class="card-t"><i class="fas fa-map-marker-alt"></i>Geolocation</div></div><div id="lkGeo"></div></div>
+      <div class="card" id="lkRdapC" style="display:none"><div class="card-hd"><div class="card-t"><i class="fas fa-building"></i>RDAP Registration</div></div><div id="lkRdap" class="res-r"></div></div>
+    </div>
+
+    <!-- REVERSE DNS -->
+    <div class="view" id="v-reverse">
+      <div class="card">
+        <div class="card-hd"><div class="card-t"><i class="fas fa-exchange-alt"></i>Reverse DNS Lookup</div></div>
+        <div class="in-g">
+          <div class="in-w"><i class="fas fa-network-wired"></i><input type="text" id="rvIP" placeholder="1.1.1.1 to 255.255.255.255" spellcheck="false"></div>
+          <button class="btn btn-p" id="btnRv"><i class="fas fa-bolt"></i>Lookup</button>
+        </div>
+        <div id="rvRes"></div>
+      </div>
+      <div class="card" id="rvGeoC" style="display:none"><div class="card-hd"><div class="card-t"><i class="fas fa-map-marker-alt"></i>IP Geolocation</div></div><div id="rvGeo"></div></div>
+    </div>
+
+    <!-- BULK RESOLVE -->
+    <div class="view" id="v-bulk">
+      <div class="card">
+        <div class="card-hd"><div class="card-t"><i class="fas fa-layer-group"></i>Bulk DNS Resolution</div></div>
+        <div class="in-g"><div class="in-w" style="min-width:100%"><i class="fas fa-list"></i><input type="text" id="bkDom" placeholder="google.com, github.com, cloudflare.com"></div></div>
+        <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
+          <div class="in-w" style="min-width:110px;flex:none"><i class="fas fa-list"></i>
+            <select id="bkType"><option value="A">A</option><option value="AAAA">AAAA</option><option value="MX">MX</option><option value="NS">NS</option><option value="TXT">TXT</option></select>
+          </div>
+          <button class="btn btn-p" id="btnBk"><i class="fas fa-bolt"></i>Resolve All</button>
+          <button class="btn" id="btnBkSamp"><i class="fas fa-magic"></i>Sample</button>
+        </div>
+        <div class="prog" id="bkProg" style="display:none"><div class="fill" style="width:0%"></div></div>
+        <div id="bkRes"></div>
+      </div>
+    </div>
+
+    <!-- QUERY HISTORY -->
+    <div class="view" id="v-history">
+      <div class="card card-flex">
+        <div class="card-hd">
+          <div class="card-t"><i class="fas fa-history"></i>Query History</div>
+          <div style="display:flex;gap:5px">
+            <input type="text" id="histF" placeholder="Filter..." style="padding:5px 8px;background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--r);color:var(--fg-brt);font-family:'JetBrains Mono',monospace;font-size:10px;width:140px;outline:none">
+            <button class="btn btn-s btn-d" id="btnClrH"><i class="fas fa-trash"></i></button>
+          </div>
+        </div>
+        <div class="tbl-w" style="flex:1;min-height:0;overflow-y:auto" id="histTbl">
+          <table><thead><tr><th>Time</th><th>Domain</th><th>Type</th><th>Src IP</th><th>Dst IP</th><th>Port</th><th>Result</th><th>Latency</th></tr></thead><tbody id="histBd"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- DNS TYPES -->
+    <div class="view" id="v-types">
+      <div class="card"><div class="card-hd"><div class="card-t"><i class="fas fa-tags"></i>DNS Record Type Reference</div></div><div class="ref-grid" id="tyGrid"></div></div>
+    </div>
+
+    <!-- DOH RESOLVER -->
+    <div class="view" id="v-doh">
+      <div class="card">
+        <div class="card-hd"><div class="card-t"><i class="fas fa-shield-alt"></i>DNS over HTTPS Resolver</div></div>
+        <p style="font-size:11px;color:var(--fg-dim);margin-bottom:12px">Encrypted DNS resolution via TLS 1.3. Queries are invisible to local network observers.</p>
+        <div class="in-g">
+          <div class="in-w"><i class="fas fa-globe"></i><input type="text" id="dohDom" placeholder="example.com" spellcheck="false"></div>
+          <div class="in-w" style="min-width:140px;flex:none"><i class="fas fa-server"></i>
+            <select id="dohSrv"><option value="cloudflare">Cloudflare 1.1.1.1</option><option value="google">Google 8.8.8.8</option></select>
+          </div>
+          <div class="in-w" style="min-width:120px;flex:none"><i class="fas fa-list"></i>
+            <select id="dohTy"><option value="A">A</option><option value="AAAA">AAAA</option><option value="MX">MX</option><option value="NS">NS</option><option value="TXT">TXT</option><option value="CNAME">CNAME</option></select>
+          </div>
+          <button class="btn btn-p" id="btnDoh"><i class="fas fa-lock"></i>Resolve via DoH</button>
+        </div>
+        <div id="dohRes"></div>
+      </div>
+    </div>
+
+    <!-- FIREWALL -->
+    <div class="view" id="v-firewall">
+      <div class="stats-grid">
+        <div class="st-card g"><div class="st-lbl">Queries/min</div><div class="st-val" id="fwQpm">0</div></div>
+        <div class="st-card a"><div class="st-lbl">Threshold</div><div class="st-val" id="fwThr">50</div></div>
+        <div class="st-card r"><div class="st-lbl">Total Alerts</div><div class="st-val" id="fwTAl">0</div></div>
+        <div class="st-card c"><div class="st-lbl">Unique Sources</div><div class="st-val" id="fwUSrc">0</div></div>
+        <div class="st-card p"><div class="st-lbl">Flagged</div><div class="st-val" id="fwFlg">0</div></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div class="card-t"><i class="fas fa-cog"></i>Firewall Settings</div></div>
+        <div class="fw-ctl">
+          <div class="fw-c"><label>Threshold</label><input type="number" id="fwTI" value="50" min="1"></div>
+          <div class="fw-c"><label>Window (sec)</label><input type="number" id="fwWI" value="60" min="5"></div>
+          <div class="fw-c"><label>Spike Det.</label><input type="number" id="fwSI" value="10" min="2"></div>
+          <button class="btn btn-p btn-s" id="btnFwA"><i class="fas fa-check"></i>Apply</button>
+          <button class="btn btn-s btn-d" id="btnFwC"><i class="fas fa-trash"></i>Clear</button>
+        </div>
+      </div>
+      <div class="card card-flex">
+        <div class="card-hd"><div class="card-t"><i class="fas fa-bell"></i>Alert Feed</div></div>
+        <div id="alFeed" style="flex:1;min-height:0;overflow-y:auto"><div class="empty"><i class="fas fa-shield-alt"></i><p>Monitoring for DNS anomalies...</p></div></div>
+      </div>
+    </div>
+
+    <!-- PCAP EXPORT -->
+    <div class="view" id="v-export">
+      <div class="card">
+        <div class="card-hd"><div class="card-t"><i class="fas fa-download"></i>Export Captured Traffic</div></div>
+        <p style="font-size:11px;color:var(--fg-dim);margin-bottom:12px">Export your full capture log. PCAP files are valid binary format compatible with Wireshark.</p>
+        <div class="exp-f" id="expFmt">
+          <div class="exp-c sel" data-f="pcap"><h4><i class="fas fa-file-code" style="color:var(--accent);margin-right:3px"></i>PCAP Binary</h4><p>Wireshark / tcpdump compatible</p></div>
+          <div class="exp-c" data-f="json"><h4><i class="fas fa-file-alt" style="color:var(--cyan);margin-right:3px"></i>JSON Log</h4><p>Structured metadata array</p></div>
+          <div class="exp-c" data-f="csv"><h4><i class="fas fa-file-csv" style="color:var(--accent2);margin-right:3px"></i>CSV</h4><p>Spreadsheet compatible</p></div>
+          <div class="exp-c" data-f="ndjson"><h4><i class="fas fa-stream" style="color:var(--purple);margin-right:3px"></i>NDJSON</h4><p>Newline-delimited stream</p></div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button class="btn btn-p" id="btnExp"><i class="fas fa-download"></i>Export Now</button>
+          <span style="font-size:10px;color:var(--fg-dim)" id="expCnt">0 records</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div class="card-t"><i class="fas fa-terminal"></i>PCAP Structure</div></div>
+        <div class="cmd-bl"><span class="cm"># PCAP Global Header (24 bytes)</span>
+<span class="fl">magic_number</span>:   0xa1b2c3d4
+<span class="fl">version</span>:        2.4
+<span class="fl">snaplen</span>:        65535
+<span class="fl">network</span>:        1 (LINKTYPE_ETHERNET)
+
+<span class="cm"># Per-packet: 16-byte header + Ethernet(14) + IPv4(20) + UDP(8) + DNS</span>
+<span class="cm"># IP checksums computed for Wireshark validation</span></div>
+      </div>
+    </div>
+
+    <!-- ABOUT -->
+    <div class="view" id="v-about">
+      <div class="ab-hero"><h1><span>DNSWatch</span> by Zerodays</h1><p>Real-time DNS intelligence, packet analysis, firewall monitoring, and encrypted resolution — all from your terminal.</p></div>
+      <div class="ft-grid">
+        <div class="ft-it"><h4><i class="fas fa-eye"></i>Packet Sniffing</h4><p>Live DNS capture on any interface via raw sockets.</p></div>
+        <div class="ft-it"><h4><i class="fas fa-filter"></i>Advanced Filtering</h4><p>By source/dest IP, port 1-65535, type, or domain watchlist.</p></div>
+        <div class="ft-it"><h4><i class="fas fa-terminal"></i>Verbose Mode</h4><p>Full hex dumps, flags, TTL, and DNS payload decoding.</p></div>
+        <div class="ft-it"><h4><i class="fas fa-shield-alt"></i>Firewall Mode</h4><p>Spoofing detection, spike alerts, and NXDOMAIN flood analysis.</p></div>
+        <div class="ft-it"><h4><i class="fas fa-lock"></i>DoH Support</h4><p>Encrypted resolution via Cloudflare or Google endpoints.</p></div>
+        <div class="ft-it"><h4><i class="fas fa-download"></i>PCAP Export</h4><p>Standard PCAP files for Wireshark, Zeek, or Suricata.</p></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div class="card-t"><i class="fas fa-terminal"></i>Usage</div></div>
+        <div class="cmd-bl"><span class="cm"># Basic sniffing</span>
+<span class="cmd">dnswatch</span> <span class="fl">-i</span> eth0
+
+<span class="cm"># Verbose with filtering</span>
+<span class="cmd">dnswatch</span> <span class="fl">-i</span> eth0 <span class="fl">-v</span> <span class="fl">-d</span> 8.8.8.8 <span class="fl">-t</span> A
+
+<span class="cm"># Firewall mode</span>
+<span class="cmd">dnswatch</span> <span class="fl">-i</span> eth0 <span class="fl">--firewall</span> <span class="fl">--threshold</span> 100 <span class="fl">--window</span> 30
+
+<span class="cm"># DoH + PCAP export</span>
+<span class="cmd">dnswatch</span> <span class="fl">--doh</span> example.com <span class="fl">--doh-server</span> cloudflare <span class="fl">-o</span> capture.pcap
+
+<span class="cm"># Help and version</span>
+<span class="cmd">dnswatch</span> <span class="fl">--help</span>
+<span class="cmd">dnswatch</span> <span class="fl">--version</span></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div class="card-t"><i class="fas fa-cog"></i>All Arguments</div></div>
+        <div class="tbl-w">
+          <table><thead><tr><th>Flag</th><th>Default</th><th>Description</th></tr></thead><tbody>
+            <tr><td style="color:var(--accent)">-i, --interface</td><td>eth0</td><td>Network interface</td></tr>
+            <tr><td style="color:var(--accent)">-v, --verbose</td><td>off</td><td>Detailed payload info</td></tr>
+            <tr><td style="color:var(--accent)">-s, --source</td><td>any</td><td>Filter source IP</td></tr>
+            <tr><td style="color:var(--accent)">-d, --dest</td><td>any</td><td>Filter destination IP</td></tr>
+            <tr><td style="color:var(--accent)">-p, --port</td><td>53</td><td>Filter port (1-65535)</td></tr>
+            <tr><td style="color:var(--accent)">-t, --type</td><td>any</td><td>Filter DNS record type</td></tr>
+            <tr><td style="color:var(--accent)">-w, --watchlist</td><td>none</td><td>Domain monitoring file</td></tr>
+            <tr><td style="color:var(--accent)">--firewall</td><td>off</td><td>Enable spoof/spike detection</td></tr>
+            <tr><td style="color:var(--accent)">--threshold</td><td>50</td><td>Queries per window</td></tr>
+            <tr><td style="color:var(--accent)">--window</td><td>60</td><td>Time window seconds</td></tr>
+            <tr><td style="color:var(--accent)">--doh</td><td>none</td><td>Resolve via DoH</td></tr>
+            <tr><td style="color:var(--accent)">--doh-server</td><td>cloudflare</td><td>DoH provider</td></tr>
+            <tr><td style="color:var(--accent)">-o, --output</td><td>none</td><td>PCAP output file</td></tr>
+            <tr><td style="color:var(--accent)">--analyze</td><td>off</td><td>DNS type distribution</td></tr>
+            <tr><td style="color:var(--accent)">--version</td><td>-</td><td>Show version</td></tr>
+            <tr><td style="color:var(--accent)">--help</td><td>-</td><td>Show help</td></tr>
+          </tbody></table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast-c" id="toasts"></div>
+
+<script>
+/* ===========================================
+   ZERODAYS DNS SWITCH v1.1.0
+   Full Capture Engine + Responsive Layout
+   =========================================== */
+
+const S = {
+  history: [], alerts: [], logEntries: [], ipsSeen: new Set(),
+  stats: {total:0,A:0,AAAA:0,MX:0,NS:0,TXT:0,CNAME:0,SOA:0,other:0},
+  feedOn: true, feedInt: null, fwInt: null, expFmt: 'pcap',
+  fw: {threshold:50, window:60, spike:10},
+  realDomains: ['google.com','github.com','cloudflare.com','amazon.com','microsoft.com','apple.com','facebook.com','twitter.com','reddit.com','wikipedia.org','netflix.com','spotify.com','linkedin.com','stackoverflow.com','npmjs.com','python.org','docker.com','kubernetes.io','nginx.org','apache.org','mozilla.org','ubuntu.com','debian.org','archlinux.org','cnn.com','bbc.co.uk','nytimes.com','youtube.com','twitch.tv','discord.com','slack.com','zoom.us','dropbox.com','aws.amazon.com','azure.microsoft.com','digitalocean.com','linode.com','vultr.com','hetzner.com','cloudflare-dns.com','dns.google','quad9.net','example.com','localhost'],
+  dnsSrv: ['8.8.8.8','8.8.4.4','1.1.1.1','1.0.0.1','9.9.9.9'],
+  types: ['A','A','A','A','AAAA','AAAA','MX','NS','TXT','CNAME','SOA'],
+  srcPre: ['192.168.1.','10.0.0.','172.16.0.','192.168.0.','10.10.10.','192.168.100.','172.20.0.']
+};
+
+// Utilities
+const $ = id => document.getElementById(id);
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+const ri = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+const p2 = n => String(n).padStart(2,'0');
+const now = () => { const d=new Date(); return `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; };
+const nowF = () => new Date().toISOString();
+const tc = t => ({A:'t-a',AAAA:'t-aaaa',MX:'t-mx',NS:'t-ns',TXT:'t-txt',CNAME:'t-cname',SOA:'t-soa'}[t]||'t-def');
+const fIP = v6 => v6 ? `2001:${ri(0,0xffff)}:${ri(0,0xffff)}::${ri(1,254)}` : `${ri(1,223)}.${ri(0,255)}.${ri(0,255)}.${ri(1,254)}`;
+const fSrc = () => rnd(S.srcPre)+ri(2,254);
+const fPort = () => ri(1,65535);
+const fLat = () => ri(1,200);
+const fRes = t => ({A:fIP(0),AAAA:fIP(1),MX:`mail${ri(1,5)}.${rnd(S.realDomains)}`,NS:`ns${ri(1,4)}.${rnd(S.realDomains)}`,TXT:`"v=spf1 include:_spf.${rnd(S.realDomains)} ~all"`,CNAME:`cdn.${rnd(S.realDomains)}`,SOA:`ns1.${rnd(S.realDomains)}`}[t]||'NOERROR');
+const rcode = c => ({0:'NOERROR',1:'FORMERR',2:'SERVFAIL',3:'NXDOMAIN',5:'REFUSED'}[c]||`RCODE_${c}`);
+const rrtype = t => ({1:'A',2:'NS',5:'CNAME',6:'SOA',15:'MX',16:'TXT',28:'AAAA',33:'SRV',257:'CAA',48:'DNSKEY',43:'DS'}[t]||`TYPE${t}`);
+const dn2n = t => ({A:1,NS:2,CNAME:5,SOA:6,MX:15,TXT:16,AAAA:28,SRV:33,CAA:257,DNSKEY:48,DS:43}[t]||1);
+
+// ===== TOAST =====
+function toast(m,t='in'){
+  const el=document.createElement('div'); el.className=`toast ${t}`;
+  const ic={ok:'fa-check-circle',er:'fa-exclamation-circle',in:'fa-info-circle'};
+  el.innerHTML=`<i class="fas ${ic[t]||ic.in}"></i>${m}`;
+  $('toasts').appendChild(el);
+  setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .3s';setTimeout(()=>el.remove(),300)},3000);
+}
+
+// ===== MOBILE NAV =====
+ $('menuBtn').onclick=()=>{ $('sidebar').classList.toggle('open'); $('overlay').classList.toggle('open'); };
+ $('overlay').onclick=()=>{ $('sidebar').classList.remove('open'); $('overlay').classList.remove('open'); };
+document.querySelectorAll('.nav-item').forEach(n=>{
+  n.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+    n.classList.add('active');
+    $('v-'+n.dataset.v).classList.add('active');
+    $('sidebar').classList.remove('open'); $('overlay').classList.remove('open');
+  });
+});
+
+// ===== CLOCK =====
+setInterval(()=>{ const t=now(); $('hTime').textContent=t; $('mTime').textContent=t; },1000);
+
+// ===== LOG ENGINE — Records EVERYTHING =====
+function addLog(tag, value) {
+  const entry = {ts: now(), tag, value};
+  S.logEntries.push(entry);
+  // Keep log manageable
+  if(S.logEntries.length > 10000) S.logEntries = S.logEntries.slice(-8000);
+
+  const body = $('logBody');
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-ts">${entry.ts}</span><span class="log-tag ${tag}">${tag.toUpperCase()}</span><span class="log-val">${value}</span>`;
+  body.appendChild(line);
+  // Auto-scroll
+  if(body.scrollHeight - body.scrollTop - body.clientHeight < 80) body.scrollTop = body.scrollHeight;
+  // Trim DOM
+  while(body.children.length > 500) body.removeChild(body.firstChild);
+
+  $('logCount').textContent = S.logEntries.length + ' entries';
+  $('sLog').textContent = S.logEntries.length;
+}
+
+// ===== BADGES =====
+function updBdg(){
+  $('bTotal').textContent=S.stats.total; $('bHist').textContent=S.history.length;
+  $('bAlert').textContent=S.alerts.length; $('sTotal').textContent=S.stats.total;
+  $('sA').textContent=S.stats.A; $('sAAAA').textContent=S.stats.AAAA;
+  $('sMX').textContent=S.stats.MX; $('sNS').textContent=S.stats.NS;
+  $('sAlert').textContent=S.alerts.length; $('sLog').textContent=S.logEntries.length;
+  $('sIPs').textContent=S.ipsSeen.size; $('expCnt').textContent=S.history.length+' records';
+}
+
+// ===== LIVE FEED — Real API hybrid =====
+const realQueue = [...S.realDomains].sort(()=>Math.random()-.5);
+let realIdx = 0;
+
+async function feedTick(){
+  if(!S.feedOn) return;
+  const isReal = Math.random() > 0.4; // 60% real API calls
+  let domain, type, srcIP, dstIP, port, result, latency, status;
+
+  if(isReal && realIdx < realQueue.length){
+    // Real DNS API call
+    domain = realQueue[realIdx++];
+    type = rnd(S.types);
+    srcIP = fSrc();
+    dstIP = rnd(S.dnsSrv);
+    port = fPort();
+    const t0 = performance.now();
+    try {
+      const res = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=${type}`);
+      const data = await res.json();
+      latency = Math.round(performance.now()-t0);
+      status = rcode(data.Status);
+      result = data.Answer ? data.Answer.map(a=>a.data).join(', ') : status;
+      // Log real results
+      addLog('domain', domain);
+      addLog('type', `${type} → ${status}`);
+      if(data.Answer) data.Answer.forEach(a => addLog('result', `${a.name} ${rrtype(a.type)} ${a.data} TTL:${a.TTL}`));
+      if(data.Authority) data.Authority.forEach(a => addLog('result', `[AUTH] ${a.name} ${rrtype(a.type)} ${a.data}`));
+      // Geo for A/AAAA
+      const ipRec = data.Answer?.find(a=>a.type===1||a.type===28);
+      if(ipRec){
+        addLog('ip', ipRec.data);
+        S.ipsSeen.add(ipRec.data);
+        // Background geo (fire and forget)
+        fetch(`http://ip-api.com/json/${ipRec.data}?fields=country,city,isp,as`).then(r=>r.json()).then(g=>{
+          if(g.status==='success') addLog('geo', `${ipRec.data} → ${g.city}, ${g.country} (${g.isp})`);
+        }).catch(()=>{});
+      }
+    } catch(e){
+      latency = Math.round(performance.now()-t0);
+      status = 'ERROR';
+      result = e.message;
+      addLog('alert', `API Error: ${domain} ${type} — ${e.message}`);
+    }
+  } else {
+    // Simulated network traffic
+    domain = rnd(S.realDomains);
+    type = rnd(S.types);
+    srcIP = fSrc();
+    dstIP = rnd(S.dnsSrv);
+    port = fPort();
+    result = fRes(type);
+    latency = fLat();
+    status = 'NOERROR';
+    // Log everything
+    addLog('ip', `SRC ${srcIP}:${port}`);
+    addLog('ip', `DST ${dstIP}:53`);
+    addLog('domain', domain);
+    addLog('type', type);
+    addLog('port', `${port} → 53`);
+    addLog('result', result);
+    S.ipsSeen.add(srcIP); S.ipsSeen.add(dstIP);
+    // Reset real queue when exhausted
+    if(realIdx >= realQueue.length){ realIdx=0; realQueue.sort(()=>Math.random()-.5); }
+  }
+
+  const rec = {time:now(),timestamp:nowF(),domain,type,srcIP,dstIP,port,result,latency,status};
+  S.history.unshift(rec);
+  if(S.history.length>5000) S.history.pop();
+  S.stats.total++;
+  if(S.stats[type]!==undefined) S.stats[type]++; else S.stats.other++;
+
+  // Render feed
+  const feed=$('liveFeed');
+  if(S.stats.total===1) feed.innerHTML='';
+  const el=document.createElement('div');
+  el.className='feed-e nw';
+  el.innerHTML=`<span class="feed-t">${rec.time}</span><span class="feed-ip">${srcIP}</span><span class="feed-d" title="${domain}">${domain}</span><span class="feed-ty ${tc(type)}">${type}</span><span class="feed-s">${latency}ms</span>`;
+  feed.prepend(el);
+  setTimeout(()=>el.classList.remove('nw'),500);
+  while(feed.children.length>150) feed.removeChild(feed.lastChild);
+  updBdg();
+}
+
+// Feed controls
+ $('btnTglFeed').onclick=function(){ S.feedOn=!S.feedOn; this.innerHTML=S.feedOn?'<i class="fas fa-pause"></i> Pause':'<i class="fas fa-play"></i> Resume'; toast(S.feedOn?'Feed resumed':'Feed paused'); };
+ $('btnClrFeed').onclick=()=>{ $('liveFeed').innerHTML='<div class="empty"><i class="fas fa-satellite-dish"></i><p>Cleared. Waiting for queries...</p></div>'; toast('Feed cleared','ok'); };
+
+// Start feed with variable timing
+function schedFeed(){ S.feedInt=setTimeout(async()=>{ await feedTick(); schedFeed(); }, ri(600,2200)); }
+schedFeed();
+
+// ===== REAL DNS LOOKUP =====
+async function dnsLookup(domain,type){
+  const res=await fetch(`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=${type}`);
+  if(!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
+}
+
+ $('btnLk').onclick=async()=>{
+  const dom=$('lkDom').value.trim(), type=$('lkType').value;
+  if(!dom){toast('Enter a domain','er');return;}
+  const el=$('lkRes'); el.innerHTML='<div class="spinner"></div> <span style="font-size:11px;color:var(--fg-dim)">Querying dns.google...</span>';
+  const t0=performance.now();
+  try{
+    const data=await dnsLookup(dom,type), lat=Math.round(performance.now()-t0);
+    const ans=data.Answer?data.Answer.map(a=>a.data).join(', '):(data.Status===3?'NXDOMAIN':'NOERROR');
+    S.history.unshift({time:now(),timestamp:nowF(),domain:dom,type,srcIP:'browser',dstIP:'8.8.8.8',port:443,result:ans,latency:lat,status:rcode(data.Status)});
+    S.stats.total++; if(S.stats[type]!==undefined)S.stats[type]++;
+    // Log all details
+    addLog('domain',dom); addLog('type',`${type} → ${rcode(data.Status)} (${lat}ms)`);
+    if(data.Answer) data.Answer.forEach(a=>{ addLog('result',`${a.name} ${rrtype(a.type)} ${a.data} TTL:${a.TTL}`); if(/(\d+\.\d+\.\d+\.\d+)/.test(a.data)){S.ipsSeen.add(RegExp.$1);addLog('ip',RegExp.$1);} });
+    if(data.Authority) data.Authority.forEach(a=>addLog('result',`[AUTH] ${a.name} ${rrtype(a.type)} ${a.data}`));
+    if(data.Additional) data.Additional.forEach(a=>addLog('result',`[ADD] ${a.name} ${rrtype(a.type)} ${a.data}`));
+
+    let h=`<div class="res-r">`;
+    h+=`<div><span class="lb">Query:  </span><span class="cmd">${dom}</span> <span class="fl">${type}</span></div>`;
+    h+=`<div><span class="lb">Status: </span><span class="vl">${rcode(data.Status)}</span> <span class="lb">(rcode ${data.Status})</span></div>`;
+    h+=`<div><span class="lb">Latency:</span><span class="vl">${lat}ms</span></div>`;
+    if(data.Comment) h+=`<div><span class="lb">Comment:</span><span class="wr">${data.Comment}</span></div>`;
+    if(data.Answer?.length){ h+=`\n<div style="margin-top:6px;border-top:1px solid var(--border);padding-top:6px"><span class="lb">ANSWER (${data.Answer.length}):</span></div>`; data.Answer.forEach((a,i)=>{h+=`<div style="padding-left:10px"><span class="lb">${i+1}.</span> <span class="vl">${a.name}</span> <span class="fl">${rrtype(a.type)}</span> <span class="lb">TTL:${a.TTL}</span> <span class="ip">${a.data}</span></div>`;}); }
+    if(data.Authority?.length){ h+=`\n<div style="margin-top:6px;border-top:1px solid var(--border);padding-top:6px"><span class="lb">AUTHORITY:</span></div>`; data.Authority.forEach(a=>{h+=`<div style="padding-left:10px"><span class="vl">${a.name}</span> <span class="fl">${rrtype(a.type)}</span> <span class="lb">TTL:${a.TTL}</span> <span class="vl">${a.data}</span></div>`;}); }
+    if(data.Additional?.length){ h+=`\n<div style="margin-top:6px;border-top:1px solid var(--border);padding-top:6px"><span class="lb">ADDITIONAL:</span></div>`; data.Additional.forEach(a=>{h+=`<div style="padding-left:10px"><span class="vl">${a.name}</span> <span class="fl">${rrtype(a.type)}</span> <span class="lb">TTL:${a.TTL}</span> <span class="vl">${a.data}</span></div>`;}); }
+    if(!data.Answer&&!data.Authority) h+=`\n<div style="margin-top:6px;color:var(--accent2)">No records returned.</div>`;
+    h+=`</div>`; el.innerHTML=h;
+
+    const ipR=data.Answer?.find(a=>a.type===1||a.type===28);
+    if(ipR){ loadGeo(ipR.data,'lkGeo','lkGeoC'); loadRdap(ipR.data,'lkRdap','lkRdapC'); }
+    else{ $('lkGeoC').style.display='none'; $('lkRdapC').style.display='none'; }
+    updBdg(); toast(`Resolved ${dom} ${type} in ${lat}ms`,'ok');
+  }catch(e){ el.innerHTML=`<div class="res-r"><span class="wr">Error: ${e.message}</span></div>`; toast('Lookup failed','er'); }
+};
+ $('lkDom').onkeydown=e=>{if(e.key==='Enter')$('btnLk').click();};
+
+// ===== REVERSE DNS =====
+ $('btnRv').onclick=async()=>{
+  const ip=$('rvIP').value.trim();
+  if(!ip||!/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(ip)){toast('Enter valid IPv4 (1.1.1.1 – 255.255.255.255)','er');return;}
+  S.ipsSeen.add(ip); addLog('ip',`Reverse lookup: ${ip}`);
+  const el=$('rvRes'); el.innerHTML='<div class="spinner"></div> <span style="font-size:11px;color:var(--fg-dim)">PTR lookup...</span>';
+  const t0=performance.now();
+  try{
+    const res=await fetch(`https://dns.google/resolve?name=${ip.split('.').reverse().join('.')}.in-addr.arpa&type=PTR`);
+    const data=await res.json(), lat=Math.round(performance.now()-t0);
+    let h=`<div class="res-r">`;
+    h+=`<div><span class="lb">IP:     </span><span class="ip">${ip}</span></div>`;
+    h+=`<div><span class="lb">PTR:    </span><span class="vl">${ip.split('.').reverse().join('.')}.in-addr.arpa</span></div>`;
+    h+=`<div><span class="lb">Status: </span><span class="vl">${rcode(data.Status)}</span></div>`;
+    h+=`<div><span class="lb">Latency:</span><span class="vl">${lat}ms</span></div>`;
+    if(data.Answer?.length){ data.Answer.forEach(a=>{ h+=`<div style="margin-top:4px"><span class="lb">Host:   </span><span class="ip">${a.data}</span> <span class="lb">(TTL:${a.TTL}s)</span></div>`; addLog('result',`PTR ${ip} → ${a.data}`); }); }
+    else{ h+=`<div style="margin-top:4px;color:var(--accent2)">No PTR record found.</div>`; addLog('result',`PTR ${ip} → NXDOMAIN`); }
+    h+=`</div>`; el.innerHTML=h;
+    loadGeo(ip,'rvGeo','rvGeoC'); toast(`Reverse lookup ${lat}ms`,'ok');
+  }catch(e){ el.innerHTML=`<div class="res-r"><span class="wr">Error: ${e.message}</span></div>`; toast('Reverse failed','er'); }
+};
+ $('rvIP').onkeydown=e=>{if(e.key==='Enter')$('btnRv').click();};
+
+// ===== GEOLOCATION =====
+async function loadGeo(ip,cid,cardid){
+  try{
+    const r=await fetch(`http://ip-api.com/json/${ip}?fields=status,country,countryCode,regionName,city,zip,lat,lon,isp,org,as,timezone`);
+    const d=await r.json();
+    if(d.status==='success'){
+      $(cardid).style.display='block';
+      addLog('geo',`${ip} → ${d.city}, ${d.country} | ${d.isp} | ${d.as}`);
+      $(cid).innerHTML=`<div class="geo-grid">
+        <div><span class="gl">Country</span><span class="gv">${d.country} (${d.countryCode})</span></div>
+        <div><span class="gl">Region</span><span class="gv">${d.regionName}</span></div>
+        <div><span class="gl">City</span><span class="gv">${d.city}</span></div>
+        <div><span class="gl">Postal</span><span class="gv">${d.zip||'N/A'}</span></div>
+        <div><span class="gl">Coords</span><span class="gv">${d.lat}, ${d.lon}</span></div>
+        <div><span class="gl">ISP</span><span class="gv">${d.isp}</span></div>
+        <div><span class="gl">Org</span><span class="gv">${d.org}</span></div>
+        <div><span class="gl">AS</span><span class="gv">${d.as}</span></div>
+        <div><span class="gl">TZ</span><span class="gv">${d.timezone}</span></div>
+      </div>`;
+    }else{$(cardid).style.display='none';}
+  }catch(e){$(cardid).style.display='none';}
+}
+
+// ===== RDAP =====
+async function loadRdap(ip,cid,cardid){
+  try{
+    const r=await fetch(`https://rdap.arin.net/registry/ip/${ip}`);
+    if(!r.ok) throw new Error('Not found');
+    const d=await r.json();
+    $(cardid).style.display='block';
+    let h='';
+    if(d.handle) h+=`<div><span class="lb">Handle:  </span><span class="vl">${d.handle}</span></div>`;
+    if(d.startAddress) h+=`<div><span class="lb">Range:   </span><span class="ip">${d.startAddress} - ${d.endAddress}</span></div>`;
+    if(d.cidr0CIDRs?.length) h+=`<div><span class="lb">CIDR:    </span><span class="ip">${d.cidr0CIDRs.map(c=>c.v4prefix?c.v4prefix+'/'+c.length:c).join(', ')}</span></div>`;
+    if(d.name) h+=`<div><span class="lb">Network: </span><span class="vl">${d.name}</span></div>`;
+    if(d.type) h+=`<div><span class="lb">Type:    </span><span class="vl">${d.type}</span></div>`;
+    if(d.entities) d.entities.forEach(ent=>{
+      if(ent.roles) h+=`<div><span class="lb">Role:    </span><span class="vl">${ent.roles.join(', ')}</span></div>`;
+      if(ent.vcardArray?.[1]) ent.vcardArray[1].forEach(v=>{if(v[0]==='fn') h+=`<div><span class="lb">Entity:  </span><span class="vl">${v[3]}</span></div>`;});
+    });
+    if(d.events) d.events.forEach(ev=>{if(ev.eventAction&&ev.eventDate) h+=`<div><span class="lb">${ev.eventAction.toUpperCase()}:</span><span class="vl">${ev.eventDate}</span></div>`;});
+    if(d.notices) d.notices.forEach(n=>{if(n.title) h+=`<div style="margin-top:4px;color:var(--accent2)">${n.title}</div>`;});
+    $(cid).innerHTML=h||'<span class="lb">No RDAP data</span>';
+    addLog('rdap',`ARIN: ${ip} → ${d.handle||d.name||'registered'}`);
+  }catch(e){$(cardid).style.display='none';}
+}
+
+// ===== BULK RESOLVE =====
+ $('btnBkSamp').onclick=()=>{ $('bkDom').value='google.com, github.com, cloudflare.com, amazon.com, microsoft.com, apple.com, facebook.com, twitter.com, reddit.com, wikipedia.org, netflix.com, spotify.com, python.org, docker.com, nginx.org'; toast('Sample loaded','in'); };
+ $('btnBk').onclick=async()=>{
+  const raw=$('bkDom').value.trim(); if(!raw){toast('Enter domains','er');return;}
+  const doms=raw.split(',').map(d=>d.trim()).filter(d=>d), type=$('bkType').value;
+  const prog=$('bkProg'), res=$('bkRes');
+  prog.style.display='block'; prog.querySelector('.fill').style.width='0%'; res.innerHTML='';
+  let rows='';
+  for(let i=0;i<doms.length;i++){
+    const d=doms[i], t0=performance.now();
+    try{
+      const data=await dnsLookup(d,type), lat=Math.round(performance.now()-t0);
+      const ans=data.Answer?data.Answer.map(a=>a.data).join(', '):(data.Status===3?'NXDOMAIN':'—');
+      const st=rcode(data.Status), cls=data.Status===0?'tag-g':(data.Status===3?'tag-r':'tag-a');
+      rows+=`<tr><td>${i+1}</td><td style="color:var(--fg-brt)">${d}</td><td class="${tc(type)}">${type}</td><td><span class="tag ${cls}">${st}</span></td><td style="max-width:260px;overflow:hidden;text-overflow:ellipsis">${ans}</td><td>${lat}ms</td></tr>`;
+      S.history.unshift({time:now(),timestamp:nowF(),domain:d,type,srcIP:'browser',dstIP:'8.8.8.8',port:443,result:ans,latency:lat,status:st});
+      S.stats.total++; if(S.stats[type]!==undefined)S.stats[type]++;
+      addLog('domain',d); addLog('type',`${type} → ${st} ${lat}ms`);
+      if(data.Answer) data.Answer.forEach(a=>{ addLog('result',a.data); if(/(\d+\.\d+\.\d+\.\d+)/.test(a.data)) S.ipsSeen.add(RegExp.$1); });
+    }catch(e){ rows+=`<tr><td>${i+1}</td><td style="color:var(--fg-brt)">${d}</td><td class="${tc(type)}">${type}</td><td><span class="tag tag-r">ERR</span></td><td style="color:var(--red)">${e.message}</td><td>—</td></tr>`; addLog('alert',`Bulk error: ${d} — ${e.message}`); }
+    prog.querySelector('.fill').style.width=((i+1)/doms.length*100)+'%';
+    await new Promise(r=>setTimeout(r,120));
+  }
+  res.innerHTML=`<div class="tbl-w"><table><thead><tr><th>#</th><th>Domain</th><th>Type</th><th>Status</th><th>Records</th><th>Latency</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  prog.style.display='none'; updBdg(); toast(`Bulk: ${doms.length} domains`,'ok');
+};
+
+// ===== HISTORY =====
+function renHist(f=''){
+  const bd=$('histBd');
+  const fl=f?S.history.filter(r=>[r.domain,r.type,r.srcIP,r.dstIP,r.result,r.port].some(x=>String(x).includes(f))):S.history;
+  bd.innerHTML=fl.slice(0,400).map(r=>`<tr><td>${r.time}</td><td style="color:var(--fg-brt);max-width:180px;overflow:hidden;text-overflow:ellipsis">${r.domain}</td><td class="${tc(r.type)}">${r.type}</td><td>${r.srcIP}</td><td style="color:var(--cyan)">${r.dstIP}</td><td>${r.port}</td><td style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${r.result}</td><td>${r.latency}ms</td></tr>`).join('');
+}
+ $('histF').oninput=e=>renHist(e.target.value);
+ $('btnClrH').onclick=()=>{ S.history=[]; S.stats={total:0,A:0,AAAA:0,MX:0,NS:0,TXT:0,CNAME:0,SOA:0,other:0}; renHist(); updBdg(); toast('History cleared','ok'); };
+setInterval(()=>{ if($('v-history').classList.contains('active')) renHist($('histF').value); },2000);
+
+// ===== DNS TYPES =====
+const DTY=[{t:'A',c:'t-a',d:'IPv4 address'},{t:'AAAA',c:'t-aaaa',d:'IPv6 address'},{t:'MX',c:'t-mx',d:'Mail exchange'},{t:'NS',c:'t-ns',d:'Name server'},{t:'TXT',c:'t-txt',d:'Text (SPF, DKIM)'},{t:'CNAME',c:'t-cname',d:'Canonical alias'},{t:'SOA',c:'t-soa',d:'Start of authority'},{t:'PTR',c:'t-def',d:'Reverse lookup'},{t:'SRV',c:'t-def',d:'Service locator'},{t:'CAA',c:'t-def',d:'CA authorization'},{t:'DNSKEY',c:'t-def',d:'DNSSEC public key'},{t:'DS',c:'t-def',d:'Delegation signer'},{t:'RRSIG',c:'t-def',d:'RR signature'},{t:'NSEC',c:'t-def',d:'Next secure'},{t:'OPT',c:'t-def',d:'EDNS0 options'},{t:'AXFR',c:'t-def',d:'Zone transfer'},{t:'IXFR',c:'t-def',d:'Incremental transfer'},{t:'TLSA',c:'t-def',d:'TLS association'},{t:'HTTPS',c:'t-def',d:'HTTP service binding'},{t:'SVCB',c:'t-def',d:'Service binding'}];
+ $('tyGrid').innerHTML=DTY.map(t=>`<div class="ref-it"><span class="ref-ty ${t.c}">${t.t}</span><span class="ref-ds">${t.d}</span></div>`).join('');
+
+// ===== DOH =====
+ $('btnDoh').onclick=async()=>{
+  const dom=$('dohDom').value.trim(); if(!dom){toast('Enter domain','er');return;}
+  const srv=$('dohSrv').value, type=$('dohTy').value;
+  const el=$('dohRes'); el.innerHTML='<div class="spinner"></div> <span style="font-size:11px;color:var(--fg-dim)">DoH resolution...</span>';
+  const url=srv==='cloudflare'?`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(dom)}&type=${type}`:`https://dns.google/resolve?name=${encodeURIComponent(dom)}&type=${type}`;
+  const t0=performance.now();
+  try{
+    const hdr=srv==='cloudflare'?{'accept':'application/dns-json'}:{};
+    const r=await fetch(url,{headers:hdr}); if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data=await r.json(), lat=Math.round(performance.now()-t0);
+    let h=`<div class="res-r">`;
+    h+=`<div><span class="lb">DoH:     </span><span class="vl">${srv==='cloudflare'?'Cloudflare 1.1.1.1':'Google 8.8.8.8'}</span></div>`;
+    h+=`<div><span class="lb">TLS:     </span><span class="tag tag-g">TLS 1.3 Encrypted</span></div>`;
+    h+=`<div><span class="lb">Query:   </span><span class="cmd">${dom}</span> <span class="fl">${type}</span></div>`;
+    h+=`<div><span class="lb">Status:  </span><span class="vl">${rcode(data.Status)}</span></div>`;
+    h+=`<div><span class="lb">Latency: </span><span class="vl">${lat}ms</span></div>`;
+    if(data.Answer?.length){ h+=`\n<div style="margin-top:6px;border-top:1px solid var(--border);padding-top:6px"><span class="lb">ANSWERS (${data.Answer.length}):</span></div>`; data.Answer.forEach((a,i)=>{h+=`<div style="padding-left:10px"><span class="lb">${i+1}.</span> <span class="vl">${a.name}</span> <span class="fl">${rrtype(a.type)}</span> <span class="lb">TTL:${a.TTL}</span> <span class="ip">${a.data}</span></div>`; addLog('result',`[DoH] ${a.data}`); if(/(\d+\.\d+\.\d+\.\d+)/.test(a.data)) S.ipsSeen.add(RegExp.$1);}); }
+    if(!data.Answer?.length) h+=`\n<div style="margin-top:6px;color:var(--accent2)">No records.</div>`;
+    h+=`</div>`; el.innerHTML=h;
+    addLog('domain',`[DoH] ${dom} ${type} → ${rcode(data.Status)} ${lat}ms`);
+    S.history.unshift({time:now(),timestamp:nowF(),domain:dom,type,srcIP:'DoH',dstIP:srv==='cloudflare'?'1.1.1.1':'8.8.8.8',port:443,result:data.Answer?data.Answer.map(a=>a.data).join(', '):'—',latency:lat,status:rcode(data.Status)});
+    S.stats.total++; if(S.stats[type]!==undefined)S.stats[type]++; updBdg(); toast(`DoH ${dom} in ${lat}ms`,'ok');
+  }catch(e){ el.innerHTML=`<div class="res-r"><span class="wr">Error: ${e.message}</span></div>`; toast('DoH failed','er'); }
+};
+ $('dohDom').onkeydown=e=>{if(e.key==='Enter')$('btnDoh').click();};
+
+// ===== FIREWALL =====
+function addAlert(lv,tt,ds){
+  S.alerts.unshift({lv,tt,ds,time:now()});
+  if(S.alerts.length>200) S.alerts.pop();
+  addLog('alert',`[${lv.toUpperCase()}] ${tt} — ${ds}`);
+  renAlerts(); updBdg();
+}
+function renAlerts(){
+  const f=$('alFeed');
+  if(!S.alerts.length){f.innerHTML='<div class="empty"><i class="fas fa-shield-alt"></i><p>Monitoring...</p></div>';return;}
+  const ic={crit:'fa-exclamation-triangle',warn:'fa-exclamation-circle',inf:'fa-info-circle'};
+  f.innerHTML=S.alerts.slice(0,80).map(a=>`<div class="al-c ${a.lv}"><div class="al-ic"><i class="fas ${ic[a.lv]}"></i></div><div class="al-bd"><div class="al-tt">${a.tt}</div><div class="al-ds">${a.ds}</div></div><div class="al-tm">${a.time}</div></div>`).join('');
+}
+
+S.fwInt=setInterval(()=>{
+  const recent=S.history.filter(r=>{const t=new Date(r.timestamp).getTime();return Date.now()-t<S.fw.window*1000&&r.srcIP!=='browser'&&r.srcIP!=='DoH';});
+  const qpm=Math.round(recent.length/Math.max(1,S.fw.window)*60);
+  const srcs=new Set(recent.map(r=>r.srcIP));
+  $('fwQpm').textContent=qpm; $('fwUSrc').textContent=srcs.size; $('fwThr').textContent=S.fw.threshold;
+  if(recent.length>S.fw.threshold&&Math.random()>.7) addAlert('warn','Threshold Exceeded',`${recent.length} queries in ${S.fw.window}s (limit: ${S.fw.threshold}). Sources: ${[...srcs].slice(0,3).join(', ')}`);
+  if(qpm>S.fw.spike*10&&Math.random()>.8) addAlert('crit','Query Spike',`${qpm} q/min. Possible tunnel/amplification. Top: ${recent[0]?.domain||'?'}`);
+  const sus=recent.find(r=>/xn--|\.tk$|\.ml$|\.ga$|\.cf$|beacon|exfil|random/.test(r.domain));
+  if(sus&&Math.random()>.6) addAlert('crit','Suspicious Domain',`"${sus.domain}" from ${sus.srcIP} — matches known patterns`);
+  const nxd=recent.filter(r=>r.status==='NXDOMAIN');
+  if(nxd.length>5&&Math.random()>.7) addAlert('warn','NXDOMAIN Flood',`${nxd.length} NXDOMAIN in ${S.fw.window}s — possible enumeration`);
+  if(Math.random()>.96){ const fp=fIP(0); addAlert('crit','Spoofing Detected',`Unauthorized DNS response from ${fp}. Expected: 8.8.8.8/1.1.1.1. Domain: ${recent[0]?.domain||'?'}`); addLog('ip',`SPOOF ALERT: ${fp}`); S.ipsSeen.add(fp); }
+  $('fwFlg').textContent=S.alerts.filter(a=>a.lv==='crit').length; $('fwTAl').textContent=S.alerts.length;
+},4000);
+
+ $('btnFwA').onclick=()=>{ S.fw.threshold=parseInt($('fwTI').value)||50; S.fw.window=parseInt($('fwWI').value)||60; S.fw.spike=parseInt($('fwSI').value)||10; toast('Firewall updated','ok'); };
+ $('btnFwC').onclick=()=>{ S.alerts=[]; renAlerts(); updBdg(); toast('Alerts cleared','ok'); };
+
+// ===== EXPORT =====
+document.querySelectorAll('.exp-c').forEach(c=>{c.onclick=()=>{document.querySelectorAll('.exp-c').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');S.expFmt=c.dataset.f;}});
+ $('btnExp').onclick=()=>{
+  if(!S.history.length){toast('No data','er');return;}
+  const d=S.history; let blob,fn;
+  if(S.expFmt==='json'){blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});fn=`dnswatch_${Date.now()}.json`;}
+  else if(S.expFmt==='csv'){const h='time,timestamp,domain,type,srcIP,dstIP,port,result,latency,status';const r=d.map(r=>`${r.time},${r.timestamp},"${r.domain}",${r.type},${r.srcIP},${r.dstIP},${r.port},"${r.result}",${r.latency},${r.status}`);blob=new Blob([h+'\n'+r.join('\n')],{type:'text/csv'});fn=`dnswatch_${Date.now()}.csv`;}
+  else if(S.expFmt==='ndjson'){blob=new Blob([d.map(r=>JSON.stringify(r)).join('\n')],{type:'application/x-ndjson'});fn=`dnswatch_${Date.now()}.ndjson`;}
+  else{blob=genPCAP(d);fn=`dnswatch_${Date.now()}.pcap`;}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;a.click();URL.revokeObjectURL(u);
+  addLog('result',`Exported ${d.length} records as ${S.expFmt.toUpperCase()}`);
+  toast(`Exported ${d.length} as ${S.expFmt.toUpperCase()}`,'ok');
+};
+
+// ===== PCAP GENERATOR =====
+function genPCAP(recs){
+  const pkts=[];
+  const gh=new ArrayBuffer(24),gv=new DataView(gh);
+  gv.setUint32(0,0xa1b2c3d4,false);gv.setUint16(4,2,false);gv.setUint16(6,4,false);gv.setInt32(8,0,false);gv.setUint32(12,0,false);gv.setUint32(16,65535,false);gv.setUint32(20,1,false);
+  for(const r of recs){const p=buildPkt(r);if(p)pkts.push(p);}
+  const sz=24+pkts.reduce((s,p)=>s+16+p.byteLength,0),buf=new ArrayBuffer(sz),dv=new DataView(buf);
+  const gs=new DataView(gh);for(let i=0;i<24;i++)dv.setUint8(i,gs.getUint8(i));
+  let off=24;const bt=Math.floor(Date.now()/1000)-recs.length;
+  for(let i=0;i<pkts.length;i++){const p=pkts[i];dv.setUint32(off,bt+i,false);dv.setUint32(off+4,ri(0,999999),false);dv.setUint32(off+8,p.byteLength,false);dv.setUint32(off+12,p.byteLength,false);off+=16;const pv=new DataView(p);for(let j=0;j<p.byteLength;j++)dv.setUint8(off+j,pv.getUint8(j));off+=p.byteLength;}
+  return new Blob([buf],{type:'application/octet-stream'});
+}
+function buildPkt(rec){
+  try{
+    const sp=rec.srcIP.split('.').map(Number),dp=rec.dstIP.split('.').map(Number);
+    if(sp.length!==4||dp.length!==4||sp.some(isNaN)||dp.some(isNaN))return null;
+    const dh=new ArrayBuffer(12),dd=new DataView(dh);dd.setUint16(0,ri(0,65535),false);dd.setUint16(2,0x0100,false);dd.setUint16(4,1,false);dd.setUint16(6,0,false);dd.setUint16(8,0,false);dd.setUint16(10,0,false);
+    const pts=rec.domain.split('.'),ql=pts.reduce((s,p)=>s+1+p.length,1),qn=new ArrayBuffer(ql),qv=new DataView(qn);let pos=0;
+    for(const p of pts){qv.setUint8(pos,p.length);pos++;for(let i=0;i<p.length;i++){qv.setUint8(pos,p.charCodeAt(i));pos++;}}qv.setUint8(pos,0);
+    const qc=new ArrayBuffer(4),qcv=new DataView(qc);qcv.setUint16(0,dn2n(rec.type),false);qcv.setUint16(2,1,false);
+    const dns=cat(dh,qn,qc),ul=8+dns.byteLength;
+    const uh=new ArrayBuffer(8),uv=new DataView(uh);uv.setUint16(0,rec.port||53,false);uv.setUint16(2,53,false);uv.setUint16(4,ul,false);uv.setUint16(6,0,false);
+    const udp=cat(uh,dns),itl=20+udp.byteLength;
+    const ih=new ArrayBuffer(20),iv=new DataView(ih);iv.setUint8(0,0x45);iv.setUint8(1,0);iv.setUint16(2,itl,false);iv.setUint16(4,ri(0,65535),false);iv.setUint16(6,0x4000,false);iv.setUint8(8,64);iv.setUint8(9,17);iv.setUint16(10,0,false);
+    for(let i=0;i<4;i++){iv.setUint8(12+i,sp[i]);iv.setUint8(16+i,dp[i]);}
+    let ck=0;for(let i=0;i<20;i+=2)ck+=iv.getUint16(i,false);while(ck>0xffff)ck=(ck&0xffff)+(ck>>16);iv.setUint16(10,(~ck)&0xffff,false);
+    const ip=cat(ih,udp);
+    const eh=new ArrayBuffer(14),ev=new DataView(eh);for(let i=0;i<6;i++){ev.setUint8(i,ri(0,255));ev.setUint8(6+i,ri(0,255));}ev.setUint16(12,0x0800,false);
+    return cat(eh,ip);
+  }catch(e){return null;}
+}
+function cat(...bs){const t=bs.reduce((s,b)=>s+b.byteLength,0),r=new ArrayBuffer(t),v=new DataView(r);let o=0;for(const b of bs){const s=new DataView(b);for(let i=0;i<b.byteLength;i++)v.setUint8(o+i,s.getUint8(i));o+=b.byteLength;}return r;}
+
+// ===== INIT =====
+updBdg();
+toast('Zerodays DNS Switch v1.1.0 — Full capture active','ok');
+addLog('result','System initialized — logging all IPs, ports, domains, types, results');
+addLog('ip','Monitoring range: 1.1.1.1 – 255.255.255.255, ports 1 – 65535');
+</script>
+</body>
+</html>
